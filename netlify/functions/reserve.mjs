@@ -8,6 +8,7 @@ const FIRST_NUMBER = 2; // No. 001 is kept for David
 const CAP = 100;
 const FROM = "Siam Wagyu Club <hello@siamwagyuclub.com>";
 const REPLY_TO = "dkoeglmeier@icloud.com";
+const NOTIFY = ["patrick.neulinger@googlemail.com", "dkoeglmeier@icloud.com"]; // team gets every sign-up by email
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 const json = (body, status = 200) =>
@@ -45,7 +46,16 @@ export default async (req) => {
   const waitlist = number > CAP;
 
   if (isNew) {
-    await Promise.allSettled([recordInNetlifyForms(entry, number), sendConfirmation(entry, number, waitlist)]);
+    // The member record in Netlify Blobs and the team email are the records of truth.
+    // Netlify Forms is only an extra copy: entries there have gone missing before.
+    const record = { number, ...entry, waitlist, at: new Date().toISOString() };
+    const results = await Promise.allSettled([
+      saveMember(record),
+      sendConfirmation(entry, number, waitlist),
+      notifyTeam(record),
+      recordInNetlifyForms(entry, number),
+    ]);
+    results.forEach((r) => r.status === "rejected" && console.error("sign-up step failed", r.reason));
   }
   return json({ ok: true, number, waitlist, existing: !isNew });
 };
@@ -69,6 +79,40 @@ async function assignNumber(email) {
   return { number: null, isNew: false };
 }
 
+async function saveMember(record) {
+  const store = getStore({ name: "founding-members", consistency: "strong" });
+  await store.setJSON(`members/${pad(record.number)}`, record);
+}
+
+async function sendMail(payload) {
+  const key = process.env.RESEND_API_KEY;
+  if (!key) throw new Error("RESEND_API_KEY missing");
+  const res = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
+    body: JSON.stringify({ from: FROM, ...payload }),
+  });
+  if (!res.ok) throw new Error(`Resend ${res.status}: ${await res.text()}`);
+}
+
+async function notifyTeam(r) {
+  const no = pad(r.number);
+  await sendMail({
+    to: NOTIFY,
+    reply_to: r.email,
+    subject: `Neuer Founding Member: No. ${no}${r.waitlist ? " (Warteliste)" : ""} · ${r.name}`,
+    text: [
+      `Nummer: ${no}${r.waitlist ? " (Warteliste)" : ""}`,
+      `Name: ${r.name}`,
+      `E-Mail: ${r.email}`,
+      `LINE: ${r.line_id || "-"}`,
+      `Gegend: ${r.area || "-"}`,
+      `Herkunft: ${r.source}`,
+      `Zeit: ${r.at}`,
+    ].join("\n"),
+  });
+}
+
 // Keeps the Netlify Forms dashboard and the email notifications to Patrick and David working.
 async function recordInNetlifyForms(entry, number) {
   const base = process.env.URL || "https://siamwagyuclub.com";
@@ -87,29 +131,15 @@ async function recordInNetlifyForms(entry, number) {
 }
 
 async function sendConfirmation(entry, number, waitlist) {
-  const key = process.env.RESEND_API_KEY;
-  if (!key) {
-    console.error("RESEND_API_KEY missing, confirmation email skipped");
-    return;
-  }
   const no = pad(number);
   const firstName = entry.name.split(" ")[0];
-  const subject = waitlist
-    ? `You're on the waitlist · Siam Wagyu Club`
-    : `You're No. ${no} · Siam Wagyu Club`;
-  const res = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
-    body: JSON.stringify({
-      from: FROM,
-      to: [entry.email],
-      reply_to: REPLY_TO,
-      subject,
-      html: emailHtml(firstName, no, waitlist),
-      text: emailText(firstName, no, waitlist),
-    }),
+  await sendMail({
+    to: [entry.email],
+    reply_to: REPLY_TO,
+    subject: waitlist ? `You're on the waitlist · Siam Wagyu Club` : `You're No. ${no} · Siam Wagyu Club`,
+    html: emailHtml(firstName, no, waitlist),
+    text: emailText(firstName, no, waitlist),
   });
-  if (!res.ok) console.error("Resend failed", res.status, await res.text());
 }
 
 const esc = (s) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
