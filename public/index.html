@@ -45,9 +45,9 @@
 </div>
 <div class="row">
 <div class="field"><label for="line">LINE ID <span>(optional)</span></label><input id="line" name="line_id" type="text" placeholder="@yourline"></div>
-<div class="field"><label for="area">Where do you live or work? <span>(optional)</span></label>
+<div class="field"><label for="area">Your area <span>(optional)</span></label>
 <select id="area" name="area">
-<option value="">Choose one</option>
+<option value="">Where you live or work</option>
 <option>Charoen Nakhon / ICONSIAM</option>
 <option>Riverside / Khlong San</option>
 <option>Sathorn / Silom</option>
@@ -159,6 +159,8 @@
 <script>
 // Remember where the visitor came from (?src=instagram, ?src=tiktok, ?src=line, ?src=flyer ...)
 (function(){var p=new URLSearchParams(location.search);var s=p.get('src')||p.get('utm_source');if(s){document.getElementById('source').value=s.slice(0,40);}})();
+// Grey placeholder text in the area dropdown until something is chosen
+(function(){var a=document.getElementById('area');if(!a)return;var f=function(){a.classList.toggle('empty',!a.value);};a.addEventListener('change',f);f();})();
 // Reserve a numbered spot via /api/reserve. Without JS or if the API fails, the plain Netlify form still works.
 (function(){
   var form=document.getElementById('join'),btn=document.getElementById('join-btn'),err=document.getElementById('join-error');
