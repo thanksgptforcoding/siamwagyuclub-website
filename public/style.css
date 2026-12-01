@@ -142,12 +142,11 @@ select option{color:var(--cream);background:var(--field)}
 /* ---------- Sticky reserve bar (phone only) ---------- */
 .sticky{display:none}
 @media (max-width:640px){
-  .sticky{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 16px calc(10px + env(safe-area-inset-bottom));background:rgba(15,13,12,.96);border-top:1px solid var(--line)}
+  .sticky{position:fixed;left:0;right:0;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:calc(8px + env(safe-area-inset-top)) 16px 8px;background:rgba(15,13,12,.97);border-bottom:1px solid var(--line)}
   .sticky[hidden]{display:none}
   .sticky-text{font-size:12px;line-height:1.35;color:var(--muted)}
   .sticky-text b{font-size:14px;color:var(--cream)}
-  .sticky .btn{height:46px;padding:0 18px;font-size:14px;flex:0 0 auto}
-  footer .wrap{padding-bottom:96px}
+  .sticky .btn{height:42px;padding:0 18px;font-size:14px;flex:0 0 auto}
 }
 
 /* ---------- Share (thanks page) ---------- */

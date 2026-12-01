@@ -181,11 +181,12 @@
     if(full){document.querySelectorAll('[data-cta],#join-btn').forEach(function(el){el.textContent='JOIN THE WAITLIST';});}
   }).catch(function(){});
 })();
-// Phone: keep a reserve button at the bottom of the screen while the form is out of view
+// Phone: keep a reserve button in view once the visitor has scrolled past the form
 (function(){
   var bar=document.getElementById('sticky'),form=document.getElementById('join');
   if(!bar||!form||!('IntersectionObserver' in window))return;
-  new IntersectionObserver(function(en){bar.hidden=en[0].isIntersecting;},{threshold:0.15}).observe(form);
+  // Sits at the top (Netlify's badge sits bottom right) and only shows once the form has scrolled out above
+  new IntersectionObserver(function(en){bar.hidden=en[0].isIntersecting||en[0].boundingClientRect.top>0;},{threshold:0}).observe(form);
 })();
 // Reserve a numbered spot via /api/reserve. Without JS or if the API fails, the plain Netlify form still works.
 (function(){
