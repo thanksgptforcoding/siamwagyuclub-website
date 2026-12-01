@@ -34,6 +34,8 @@
 <h1>BE ONE OF THE FIRST 100.</h1>
 <p class="lead">Siam Wagyu Club is opening on Charoen Nakhon Road: Japanese A4 Wagyu smash burgers, smashed and seared in front of you. Founding Members No. 001 to 100 eat first.</p>
 
+<p class="spots" data-spots hidden><i></i><span></span></p>
+
 <form class="join" id="join" name="founding-members" method="POST" action="/thanks.html" data-netlify="true" netlify-honeypot="company">
 <input type="hidden" name="form-name" value="founding-members">
 <input type="hidden" name="source" id="source" value="direct">
@@ -141,7 +143,8 @@
 <section class="closer">
 <div class="wrap">
 <h2>100 NUMBERS. THEN THE LIST CLOSES.</h2>
-<a class="btn" href="#join">RESERVE MY SPOT</a>
+<p class="spots" data-spots hidden><i></i><span></span></p>
+<a class="btn" href="#join" data-cta>RESERVE MY SPOT</a>
 </div>
 </section>
 </main>
@@ -156,11 +159,34 @@
 </div>
 </footer>
 
+<div class="sticky" id="sticky" hidden>
+<span class="sticky-text" id="sticky-text">Founding Members<br><b>100 numbers only</b></span>
+<a class="btn" href="#join" data-cta>RESERVE MY SPOT</a>
+</div>
+
 <script>
 // Remember where the visitor came from (?src=instagram, ?src=tiktok, ?src=line, ?src=flyer ...)
 (function(){var p=new URLSearchParams(location.search);var s=p.get('src')||p.get('utm_source');if(s){document.getElementById('source').value=s.slice(0,40);}})();
 // Grey placeholder text in the area dropdown until something is chosen
 (function(){var a=document.getElementById('area');if(!a)return;var f=function(){a.classList.toggle('empty',!a.value);};a.addEventListener('change',f);f();})();
+// Live counter: how many of the 100 numbers are left (real sign-ups, from /api/spots)
+(function(){
+  if(!window.fetch)return;
+  fetch('/api/spots').then(function(r){if(!r.ok)throw 0;return r.json();}).then(function(d){
+    if(typeof d.left!=='number')return;
+    var full=d.left<=0,text=full?'All 100 numbers are taken. Join the waitlist.':d.left+' of 100 numbers left';
+    document.querySelectorAll('[data-spots]').forEach(function(el){el.querySelector('span').textContent=text;el.classList.toggle('full',full);el.hidden=false;});
+    var st=document.getElementById('sticky-text');
+    if(st){st.textContent='';st.appendChild(document.createTextNode('Founding Members'));st.appendChild(document.createElement('br'));var b=document.createElement('b');b.textContent=full?'Waitlist open':d.left+' of 100 left';st.appendChild(b);}
+    if(full){document.querySelectorAll('[data-cta],#join-btn').forEach(function(el){el.textContent='JOIN THE WAITLIST';});}
+  }).catch(function(){});
+})();
+// Phone: keep a reserve button at the bottom of the screen while the form is out of view
+(function(){
+  var bar=document.getElementById('sticky'),form=document.getElementById('join');
+  if(!bar||!form||!('IntersectionObserver' in window))return;
+  new IntersectionObserver(function(en){bar.hidden=en[0].isIntersecting;},{threshold:0.15}).observe(form);
+})();
 // Reserve a numbered spot via /api/reserve. Without JS or if the API fails, the plain Netlify form still works.
 (function(){
   var form=document.getElementById('join'),btn=document.getElementById('join-btn'),err=document.getElementById('join-error');
@@ -172,7 +198,7 @@
     if(!form.reportValidity())return;
     var fd=new FormData(form),data={};
     fd.forEach(function(v,k){data[k]=v;});
-    btn.disabled=true;btn.textContent='RESERVING…';err.hidden=true;
+    var label=btn.textContent;btn.disabled=true;btn.textContent='RESERVING…';err.hidden=true;
     fetch('/api/reserve',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(data)})
       .then(function(r){return r.json().then(function(j){return {ok:r.ok,status:r.status,j:j};});})
       .then(function(res){
@@ -180,7 +206,7 @@
           var q=res.j.number?('?no='+res.j.number+(res.j.waitlist?'&w=1':'')):'';
           location.href='/thanks.html'+q;return;
         }
-        if(res.status===400){err.textContent='Please check your name and email and tick the box.';err.hidden=false;btn.disabled=false;btn.textContent='RESERVE MY SPOT';return;}
+        if(res.status===400){err.textContent='Please check your name and email and tick the box.';err.hidden=false;btn.disabled=false;btn.textContent=label;return;}
         throw new Error('api');
       })
       .catch(function(){fallback=true;form.submit();});

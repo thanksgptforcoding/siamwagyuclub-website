@@ -131,3 +131,29 @@ footer img{height:32px;width:auto;align-self:flex-start;object-fit:contain}
 select{-webkit-appearance:none;-moz-appearance:none;appearance:none;padding-right:46px;line-height:normal;cursor:pointer;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9' viewBox='0 0 14 9'%3E%3Cpath d='M1 1l6 6 6-6' fill='none' stroke='%23B8AE9F' stroke-width='2'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 18px center;background-size:14px 9px}
 select.empty{color:#8C8075}
 select option{color:var(--cream);background:var(--field)}
+
+/* ---------- Live counter ---------- */
+.spots{display:flex;align-items:center;gap:10px;font-weight:600;font-size:15px;color:var(--cream)}
+.spots[hidden]{display:none}
+.spots i{flex:0 0 auto;width:9px;height:9px;border-radius:50%;background:var(--ember);animation:pulse 1.8s ease-out infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(232,98,44,.6)}100%{box-shadow:0 0 0 10px rgba(232,98,44,0)}}
+@media (prefers-reduced-motion:reduce){.spots i{animation:none}}
+
+/* ---------- Sticky reserve bar (phone only) ---------- */
+.sticky{display:none}
+@media (max-width:640px){
+  .sticky{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 16px calc(10px + env(safe-area-inset-bottom));background:rgba(15,13,12,.96);border-top:1px solid var(--line)}
+  .sticky[hidden]{display:none}
+  .sticky-text{font-size:12px;line-height:1.35;color:var(--muted)}
+  .sticky-text b{font-size:14px;color:var(--cream)}
+  .sticky .btn{height:46px;padding:0 18px;font-size:14px;flex:0 0 auto}
+  footer .wrap{padding-bottom:96px}
+}
+
+/* ---------- Share (thanks page) ---------- */
+.share{display:flex;flex-wrap:wrap;gap:10px;margin-top:4px}
+.share .btn{height:50px;padding:0 20px;font-size:14px}
+.btn.ghost{background:transparent;color:var(--cream);border:1px solid var(--edge)}
+.btn.ghost:hover{background:var(--field);color:var(--cream);border-color:var(--cream)}
+@media (max-width:640px){.share .btn{flex:1 1 100%}}
+.btn[hidden]{display:none}
