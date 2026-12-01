@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mitgliederliste · Siam Wagyu Club</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#0f0d0c">
+<link rel="icon" type="image/png" href="/img/favicon.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;900&display=swap">
+<link rel="stylesheet" href="/style.css">
+<style>
+.page{max-width:1000px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top;color:var(--soft)}
+th{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+td.no{font-weight:900;color:var(--cream);white-space:nowrap}
+.scroll{overflow-x:auto}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.bar .btn,.del{height:40px;padding:0 14px;font-size:13px}
+.del{background:transparent;border:1px solid var(--edge);color:var(--cream);border-radius:8px;font:inherit;font-size:13px;cursor:pointer}
+.del:hover{border-color:var(--ember);color:var(--ember)}
+#login{display:flex;flex-wrap:wrap;gap:10px;max-width:480px}
+#login input{flex:1 1 220px;height:56px;padding:0 18px;border:1px solid var(--edge);border-radius:10px;background:var(--field);color:var(--cream);font:inherit;font-size:17px}
+</style>
+</head>
+<body>
+<main class="page">
+<a href="/" aria-label="Siam Wagyu Club"><img src="/img/lockup-cream.png" alt="Siam Wagyu Club" style="height:34px;width:auto"></a>
+<h1>MITGLIEDERLISTE</h1>
+<form id="login">
+<input id="key" type="password" autocomplete="current-password" placeholder="Passwort" required>
+<button class="btn" type="submit">ÖFFNEN</button>
+</form>
+<p id="msg" class="small" role="alert"></p>
+<div id="list" hidden>
+<div class="bar">
+<p id="count" style="flex:1 1 auto;color:var(--cream);font-weight:600"></p>
+<button class="btn ghost" id="csv" type="button">ALS CSV LADEN</button>
+<button class="btn ghost" id="reload" type="button">NEU LADEN</button>
+</div>
+<p class="small" style="margin:12px 0">No. 001 ist für David reserviert. Wird ein Eintrag gelöscht, ist seine Nummer wieder frei und geht an die nächste Anmeldung.</p>
+<div class="scroll"><table>
+<thead><tr><th>No.</th><th>Name</th><th>E-Mail</th><th>LINE</th><th>Gegend</th><th>Herkunft</th><th>Zeit</th><th></th></tr></thead>
+<tbody id="rows"></tbody>
+</table></div>
+</div>
+</main>
+<script>
+(function(){
+  var key='',members=[],$=function(id){return document.getElementById(id);};
+  var pad=function(n){return String(n).padStart(3,'0');};
+  try{key=sessionStorage.getItem('swc-admin')||'';}catch(e){}
+  var api=function(method,q){return fetch('/api/admin'+(q||''),{method:method,headers:{authorization:'Bearer '+key}});};
+  var cell=function(tr,text,cls){var td=document.createElement('td');td.textContent=text||'–';if(cls)td.className=cls;tr.appendChild(td);return td;};
+  var when=function(iso){if(!iso)return '';var d=new Date(iso);return isNaN(d)?iso:d.toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'});};
+  var render=function(d){
+    members=d.members;$('rows').textContent='';
+    members.forEach(function(m){
+      var tr=document.createElement('tr');
+      cell(tr,pad(m.number)+(m.number>100?' (Warteliste)':''),'no');cell(tr,m.name);cell(tr,m.email);cell(tr,m.line_id);cell(tr,m.area);cell(tr,m.source);cell(tr,when(m.at));
+      var td=cell(tr,''),b=document.createElement('button');td.textContent='';b.className='del';b.type='button';b.textContent='Löschen';
+      b.addEventListener('click',function(){
+        if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Wirklich löschen?';setTimeout(function(){b.dataset.sure='';b.textContent='Löschen';},4000);return;}
+        b.disabled=true;api('DELETE','?no='+m.number).then(function(){load();});
+      });
+      td.appendChild(b);$('rows').appendChild(tr);
+    });
+    $('count').textContent=members.length+' Anmeldungen · '+d.left+' von 100 Nummern frei';
+    $('login').hidden=true;$('list').hidden=false;$('msg').textContent='';
+  };
+  var load=function(){
+    return api('GET').then(function(r){
+      if(r.status===401){key='';try{sessionStorage.removeItem('swc-admin');}catch(e){}$('login').hidden=false;$('list').hidden=true;$('msg').textContent='Passwort stimmt nicht.';return;}
+      if(r.status===503){$('msg').textContent='Das Passwort ist in Netlify noch nicht hinterlegt (Variable ADMIN_KEY, mindestens 12 Zeichen).';return;}
+      if(!r.ok)throw 0;
+      return r.json().then(function(d){try{sessionStorage.setItem('swc-admin',key);}catch(e){}render(d);});
+    }).catch(function(){$('msg').textContent='Die Liste konnte nicht geladen werden.';});
+  };
+  $('login').addEventListener('submit',function(e){e.preventDefault();key=$('key').value;$('key').value='';load();});
+  $('reload').addEventListener('click',load);
+  $('csv').addEventListener('click',function(){
+    var q=function(v){return '"'+String(v==null?'':v).replace(/"/g,'""')+'"';};
+    var rows=[['No','Name','Email','LINE','Area','Source','Time']].concat(members.map(function(m){return [pad(m.number),m.name,m.email,m.line_id,m.area,m.source,m.at];}));
+    var blob=new Blob(['﻿'+rows.map(function(r){return r.map(q).join(',');}).join('\r\n')],{type:'text/csv'});
+    var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='founding-members.csv';document.body.appendChild(a);a.click();a.remove();
+  });
+  if(key)load();
+})();
+</script>
+</body>
+</html>

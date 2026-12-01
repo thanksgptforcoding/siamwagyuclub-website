@@ -1,10 +1,9 @@
-// Reserve a Founding Member number, record it in Netlify Forms and send a confirmation email.
+// Reserve a Founding Member number, store the member and send the confirmation and team emails.
 // POST /api/reserve  { name, email, line_id, area, source, consent, company }
-import { getStore } from "@netlify/blobs";
+import { loadState, saveState, lowestFree } from "../lib/members.mjs";
 
 export const config = { path: "/api/reserve" };
 
-const FIRST_NUMBER = 2; // No. 001 is kept for David
 const CAP = 100;
 const FROM = "Siam Wagyu Club <hello@siamwagyuclub.com>";
 const REPLY_TO = "dkoeglmeier@icloud.com";
@@ -41,47 +40,34 @@ export default async (req) => {
     return json({ error: "invalid" }, 400);
   }
 
-  const { number, isNew } = await assignNumber(entry.email);
+  const { number, isNew, record } = await assignNumber(entry);
   if (!number) return json({ error: "busy" }, 503);
   const waitlist = number > CAP;
 
   if (isNew) {
-    // The member record in Netlify Blobs and the team email are the records of truth.
-    // Netlify Forms is only an extra copy: entries there have gone missing before.
-    const record = { number, ...entry, waitlist, at: new Date().toISOString() };
-    const results = await Promise.allSettled([
-      saveMember(record),
-      sendConfirmation(entry, number, waitlist),
-      notifyTeam(record),
-      recordInNetlifyForms(entry, number),
-    ]);
+    // The member list lives in Netlify Blobs (see /admin). The team also gets every sign-up by email.
+    const results = await Promise.allSettled([sendConfirmation(entry, number, waitlist), notifyTeam({ ...record, waitlist })]);
     results.forEach((r) => r.status === "rejected" && console.error("sign-up step failed", r.reason));
   }
   return json({ ok: true, number, waitlist, existing: !isNew });
 };
 
-// Same email always gets the same number. Conditional writes avoid double numbers on parallel sign-ups.
-async function assignNumber(email) {
-  const store = getStore({ name: "founding-members", consistency: "strong" });
+// Same email always gets the same number. A new member gets the lowest free number, so a number
+// freed in /admin (a deleted test, say) is handed out again. Conditional writes prevent double numbers.
+async function assignNumber(entry) {
   for (let attempt = 0; attempt < 8; attempt++) {
-    const current = await store.getWithMetadata("state", { type: "json" });
-    const state = current?.data ?? { next: FIRST_NUMBER, byEmail: {} };
-    if (state.byEmail[email]) return { number: state.byEmail[email], isNew: false };
+    const { state, etag } = await loadState();
+    const existing = state.byEmail[entry.email];
+    if (existing) return { number: existing, isNew: false };
 
-    const number = state.next;
-    state.byEmail[email] = number;
-    state.next = number + 1;
-    const opts = current ? { onlyIfMatch: current.etag } : { onlyIfNew: true };
-    const result = await store.setJSON("state", state, opts);
-    if (result.modified) return { number, isNew: true };
+    const number = lowestFree(state);
+    const record = { number, ...entry, at: new Date().toISOString() };
+    state.byEmail[entry.email] = number;
+    state.members[number] = record;
+    if (await saveState(state, etag)) return { number, isNew: true, record };
     await new Promise((r) => setTimeout(r, 50 + Math.random() * 150));
   }
   return { number: null, isNew: false };
-}
-
-async function saveMember(record) {
-  const store = getStore({ name: "founding-members", consistency: "strong" });
-  await store.setJSON(`members/${pad(record.number)}`, record);
 }
 
 async function sendMail(payload) {
@@ -111,23 +97,6 @@ async function notifyTeam(r) {
       `Zeit: ${r.at}`,
     ].join("\n"),
   });
-}
-
-// Keeps the Netlify Forms dashboard and the email notifications to Patrick and David working.
-async function recordInNetlifyForms(entry, number) {
-  const base = process.env.URL || "https://siamwagyuclub.com";
-  const body = new URLSearchParams({
-    "form-name": "founding-members",
-    ...entry,
-    consent: "yes",
-    member_no: pad(number),
-  });
-  const res = await fetch(`${base}/`, {
-    method: "POST",
-    headers: { "content-type": "application/x-www-form-urlencoded" },
-    body: body.toString(),
-  });
-  if (!res.ok) console.error("Netlify Forms forward failed", res.status);
 }
 
 async function sendConfirmation(entry, number, waitlist) {
