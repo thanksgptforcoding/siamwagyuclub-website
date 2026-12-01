@@ -127,3 +127,4 @@ footer img{height:32px;width:auto;align-self:flex-start;object-fit:contain}
   .closer .wrap{padding-top:64px;padding-bottom:64px}
   .closer .btn{width:100%;max-width:360px}
 }
+.form-error{color:var(--ember);margin-top:8px}

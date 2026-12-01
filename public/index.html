@@ -37,6 +37,7 @@
 <form class="join" id="join" name="founding-members" method="POST" action="/thanks.html" data-netlify="true" netlify-honeypot="company">
 <input type="hidden" name="form-name" value="founding-members">
 <input type="hidden" name="source" id="source" value="direct">
+<input type="hidden" name="member_no" value="">
 <p class="hidden"><label>Leave this empty <input name="company" tabindex="-1" autocomplete="off"></label></p>
 <div class="row">
 <div class="field"><label for="name">Name</label><input id="name" name="name" type="text" autocomplete="name" required placeholder="Your name"></div>
@@ -56,7 +57,8 @@
 </select></div>
 </div>
 <label class="consent"><input type="checkbox" name="consent" value="yes" required> <span>Yes, Siam Wagyu Club may contact me about my Founding Member spot and the opening. I can unsubscribe any time. <a href="/privacy.html">Privacy notice</a></span></label>
-<button class="btn" type="submit">RESERVE MY SPOT</button>
+<button class="btn" type="submit" id="join-btn">RESERVE MY SPOT</button>
+<p class="small form-error" id="join-error" role="alert" hidden></p>
 <p class="small">Reserving is free. You only pay if you confirm your membership before we open.</p>
 </form>
 </div>
@@ -157,6 +159,31 @@
 <script>
 // Remember where the visitor came from (?src=instagram, ?src=tiktok, ?src=line, ?src=flyer ...)
 (function(){var p=new URLSearchParams(location.search);var s=p.get('src')||p.get('utm_source');if(s){document.getElementById('source').value=s.slice(0,40);}})();
+// Reserve a numbered spot via /api/reserve. Without JS or if the API fails, the plain Netlify form still works.
+(function(){
+  var form=document.getElementById('join'),btn=document.getElementById('join-btn'),err=document.getElementById('join-error');
+  if(!form||!window.fetch)return;
+  var fallback=false;
+  form.addEventListener('submit',function(e){
+    if(fallback)return;
+    e.preventDefault();
+    if(!form.reportValidity())return;
+    var fd=new FormData(form),data={};
+    fd.forEach(function(v,k){data[k]=v;});
+    btn.disabled=true;btn.textContent='RESERVING…';err.hidden=true;
+    fetch('/api/reserve',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(data)})
+      .then(function(r){return r.json().then(function(j){return {ok:r.ok,status:r.status,j:j};});})
+      .then(function(res){
+        if(res.ok&&res.j.ok){
+          var q=res.j.number?('?no='+res.j.number+(res.j.waitlist?'&w=1':'')):'';
+          location.href='/thanks.html'+q;return;
+        }
+        if(res.status===400){err.textContent='Please check your name and email and tick the box.';err.hidden=false;btn.disabled=false;btn.textContent='RESERVE MY SPOT';return;}
+        throw new Error('api');
+      })
+      .catch(function(){fallback=true;form.submit();});
+  });
+})();
 </script>
 </body>
 </html>

@@ -17,13 +17,29 @@
 <h1>YOUR SPOT IS RESERVED.</h1>
 <div class="card" style="max-width:380px;margin:24px 0 16px;transform:rotate(-3deg)" aria-hidden="true">
 <div class="top"><span>SIAM WAGYU CLUB</span><img src="/img/icon-black.png" alt="" width="600" height="663"></div>
-<div class="mid"><span>FOUNDING MEMBER</span><span class="num">NO. 0__</span></div>
+<div class="mid"><span>FOUNDING MEMBER</span><span class="num" id="num">NO. 0__</span></div>
 <div class="foot"><span>CHAROEN NAKHON · BANGKOK</span><span>OF 100</span></div>
 </div>
 <h2>What happens next</h2>
-<p>We send you your Founding Member number before we open, together with how to confirm your membership. You hear the opening date before anyone else. Nothing to pay today.</p>
+<p id="next">We send you your Founding Member number before we open, together with how to confirm your membership. You hear the opening date before anyone else. Nothing to pay today.</p>
 <p>Know someone who loves a good burger? Send them this page. Only 100 numbers.</p>
 <p style="margin-top:16px"><a class="btn" href="/">Back to the page</a></p>
 </main>
+<script>
+(function(){
+  var p=new URLSearchParams(location.search),n=parseInt(p.get('no'),10);
+  if(!n||n<1||n>9999)return;
+  var no=String(n).padStart(3,'0'),num=document.getElementById('num'),next=document.getElementById('next'),h=document.querySelector('h1');
+  if(p.get('w')==='1'){
+    h.textContent='YOU ARE ON THE WAITLIST.';
+    num.textContent='WAITLIST';num.style.fontSize='44px';
+    next.textContent='All 100 Founding Member numbers are taken. You are first in line if a spot opens up. We just sent you an email with the details.';
+    return;
+  }
+  h.textContent='YOU ARE NO. '+no+'.';
+  num.textContent='NO. '+no;
+  next.textContent='This number is yours. We just sent you a confirmation email. Before we open, we tell you the opening date and how to confirm your membership. Nothing to pay today.';
+})();
+</script>
 </body>
 </html>
